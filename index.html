@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光のプリズム分散シミュレーター</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>光のプリズム分散シミュレーター</h1>
+            <p class="subtitle">光がプリズムを通過する際の分散現象を学びましょう</p>
+        </header>
+
+        <main>
+            <section class="simulation-area">
+                <canvas id="prismCanvas" width="800" height="500"></canvas>
+
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="angleSlider">入射角度: <span id="angleValue">45</span>°</label>
+                        <input type="range" id="angleSlider" min="0" max="90" value="45">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="intensitySlider">光の強さ: <span id="intensityValue">80</span>%</label>
+                        <input type="range" id="intensitySlider" min="20" max="100" value="80">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="prismType">プリズムの種類:</label>
+                        <select id="prismType">
+                            <option value="glass">ガラス (n=1.52)</option>
+                            <option value="diamond">ダイヤモンド (n=2.42)</option>
+                            <option value="water">水 (n=1.33)</option>
+                        </select>
+                    </div>
+
+                    <button id="toggleAnimation">アニメーション停止</button>
+                    <button id="autoModeButton">自動シミュレーション開始</button>
+                    <button id="modeToggle">光の玉モード</button>
+                </div>
+            </section>
+
+            <section class="explanation">
+                <div class="info-panel">
+                    <h2>📚 なぜ虹色が見えるの？</h2>
+                    <p>白色光は、実は赤・橙・黄・緑・青・藍・紫の7色の光が混ざり合ったものです。プリズムを通過する際に、各色の光が異なる角度で屈折するため、光が分離されて虹色が見えます。</p>
+
+                    <h3>🔬 屈折率の違い</h3>
+                    <div class="refractive-indices">
+                        <div class="color-info">
+                            <span class="color-box red"></span>
+                            <span>赤色光: 屈折率が最も低い</span>
+                        </div>
+                        <div class="color-info">
+                            <span class="color-box yellow"></span>
+                            <span>黄色光: 中間の屈折率</span>
+                        </div>
+                        <div class="color-info">
+                            <span class="color-box violet"></span>
+                            <span>紫色光: 屈折率が最も高い</span>
+                        </div>
+                    </div>
+
+                    <h3>🌈 スネルの法則</h3>
+                    <p>光の屈折はスネルの法則に従います：sin(θ₁)/sin(θ₂) = n₂/n₁</p>
+                    <p>ここでθは角度、nは媒質の屈折率です。色ごとに屈折率がわずかに異なるため、分散が起こります。</p>
+                </div>
+
+                <div class="facts">
+                    <h3>💡 面白い事実</h3>
+                    <ul>
+                        <li>虹は空気中の水滴が巨大なプリズムの働きをします</li>
+                        <li>私たちの目が見える光の波長は約380〜750nmです</li>
+                        <li>虹には7色ありますが、実際は無数の色が連続的に変化しています</li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
