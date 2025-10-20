@@ -188,12 +188,12 @@ class PrismSimulator {
     }
 
     updateScreenPixels() {
-        // スクリーンの色をフェードさせる
+        // スクリーンの色をゆっくりフェードさせる（白い背景向けに調整）
         this.screen.pixels.forEach(row => {
             row.forEach((pixel, index) => {
                 if (pixel) {
                     pixel.intensity *= this.screen.fadeRate;
-                    if (pixel.intensity < 0.01) {
+                    if (pixel.intensity < 0.05) { // 少し長めに残るように
                         row[index] = null; // 完全に消えたらnullに
                     }
                 }
@@ -219,15 +219,38 @@ class PrismSimulator {
         if (localX >= 0 && localX < cols && localY >= 0 && localY < rows) {
             const currentPixel = this.screen.pixels[localY][localX];
 
+            // 白い背景でもはっきり見えるように強度を上げる
+            const adjustedIntensity = Math.max(0.7, intensity);
+
             if (currentPixel) {
-                // 既に色がある場合は強度を上げる
-                currentPixel.intensity = Math.min(1.0, currentPixel.intensity + intensity * 0.3);
+                // 既に色がある場合は強度を上げる（白背景向け）
+                currentPixel.intensity = Math.min(1.0, currentPixel.intensity + adjustedIntensity * 0.4);
             } else {
                 // 新しい色を設定
                 this.screen.pixels[localY][localX] = {
                     color: color,
-                    intensity: intensity
+                    intensity: adjustedIntensity
                 };
+            }
+
+            // 周囲のピクセルにも少しだけ色を広げる（スペクトルの広がりを表現）
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+
+                    const nx = localX + dx;
+                    const ny = localY + dy;
+
+                    if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
+                        const nearPixel = this.screen.pixels[ny][nx];
+                        if (!nearPixel) {
+                            this.screen.pixels[ny][nx] = {
+                                color: color,
+                                intensity: adjustedIntensity * 0.2 // 周囲は弱く
+                            };
+                        }
+                    }
+                }
             }
         }
     }
@@ -436,12 +459,12 @@ class PrismSimulator {
     drawScreen() {
         const { x, y, width, height, pixelSize, pixels, frontView } = this.screen;
 
-        // スクリーンの背景
-        this.ctx.fillStyle = 'rgba(20, 20, 20, 0.8)';
+        // スクリーンの背景（白い投影スクリーン）
+        this.ctx.fillStyle = 'rgba(245, 245, 245, 0.95)';
         this.ctx.fillRect(x, y, width, height);
 
         // スクリーンの枠線
-        this.ctx.strokeStyle = 'rgba(100, 100, 100, 0.9)';
+        this.ctx.strokeStyle = 'rgba(80, 80, 80, 0.9)';
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(x, y, width, height);
 
@@ -472,8 +495,8 @@ class PrismSimulator {
         const backWidth = width * perspective;
         const backHeight = height * perspective;
 
-        // 側面の描画
-        this.ctx.fillStyle = 'rgba(40, 40, 40, 0.6)';
+        // 側面の描画（より明るく）
+        this.ctx.fillStyle = 'rgba(220, 220, 220, 0.7)';
         this.ctx.beginPath();
         this.ctx.moveTo(x + width, y);
         this.ctx.lineTo(backX + backWidth, backY);
@@ -482,8 +505,8 @@ class PrismSimulator {
         this.ctx.closePath();
         this.ctx.fill();
 
-        // 上面の描画
-        this.ctx.fillStyle = 'rgba(50, 50, 50, 0.4)';
+        // 上面の描画（より明るく）
+        this.ctx.fillStyle = 'rgba(230, 230, 230, 0.5)';
         this.ctx.beginPath();
         this.ctx.moveTo(x, y);
         this.ctx.lineTo(backX, backY);
@@ -492,29 +515,39 @@ class PrismSimulator {
         this.ctx.closePath();
         this.ctx.fill();
 
-        // 色のついたピクセルを描画（正面）
+        // 色のついたピクセルを描画（正面）- 白い背景向けに調整
         pixels.forEach((row, rowIndex) => {
             row.forEach((pixel, colIndex) => {
                 if (pixel) {
                     const pixelX = x + colIndex * pixelSize;
                     const pixelY = y + rowIndex * pixelSize;
 
-                    // 色の透明度を強度で調整
-                    const color = pixel.color.replace(/[0-9.]+\)$/, `${pixel.intensity})`);
+                    // 白い背景でも見えるように色の不透明度を上げる
+                    const adjustedIntensity = Math.max(0.6, pixel.intensity);
+                    const color = pixel.color.replace(/[0-9.]+\)$/, `${adjustedIntensity})`);
+
+                    // スペクトルの色をより鮮明に描画
                     this.ctx.fillStyle = color;
                     this.ctx.fillRect(pixelX, pixelY, pixelSize, pixelSize);
 
-                    // 正面からの輝き効果（より強く）
-                    if (pixel.intensity > 0.3) {
-                        const glowSize = pixel.intensity * 4;
-                        const gradient = this.ctx.createRadialGradient(
-                            pixelX + pixelSize/2, pixelY + pixelSize/2, 0,
-                            pixelX + pixelSize/2, pixelY + pixelSize/2, glowSize
-                        );
-                        gradient.addColorStop(0, pixel.color.replace(/[0-9.]+\)$/, `${pixel.intensity * 0.8})`));
-                        gradient.addColorStop(1, pixel.color.replace(/[0-9.]+\)$/, '0)'));
-                        this.ctx.fillStyle = gradient;
-                        this.ctx.fillRect(pixelX - glowSize, pixelY - glowSize, pixelSize + glowSize * 2, pixelSize + glowSize * 2);
+                    // 白い背景でもはっきり見える輝き効果
+                    const glowSize = Math.max(8, adjustedIntensity * 6);
+                    const gradient = this.ctx.createRadialGradient(
+                        pixelX + pixelSize/2, pixelY + pixelSize/2, 0,
+                        pixelX + pixelSize/2, pixelY + pixelSize/2, glowSize
+                    );
+                    gradient.addColorStop(0, pixel.color.replace(/[0-9.]+\)$/, `${adjustedIntensity * 0.9})`));
+                    gradient.addColorStop(0.5, pixel.color.replace(/[0-9.]+\)$/, `${adjustedIntensity * 0.4})`));
+                    gradient.addColorStop(1, pixel.color.replace(/[0-9.]+\)$/, '0)'));
+                    this.ctx.fillStyle = gradient;
+                    this.ctx.fillRect(pixelX - glowSize/2, pixelY - glowSize/2, pixelSize + glowSize, pixelSize + glowSize);
+
+                    // 色の重なりを強調する追加の効果
+                    if (adjustedIntensity > 0.7) {
+                        this.ctx.beginPath();
+                        this.ctx.arc(pixelX + pixelSize/2, pixelY + pixelSize/2, pixelSize * 2, 0, Math.PI * 2);
+                        this.ctx.fillStyle = pixel.color.replace(/[0-9.]+\)$/, `${adjustedIntensity * 0.3})`);
+                        this.ctx.fill();
                     }
                 }
             });
