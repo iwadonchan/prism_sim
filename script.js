@@ -19,13 +19,14 @@ class PrismSimulator {
 
         // スクリーン
         this.screen = {
-            x: 700,
-            y: 150,
-            width: 80,
-            height: 200,
+            x: 650,
+            y: 50,
+            width: 120,
+            height: 160,
             pixels: [], // 色の記憶用配列
             pixelSize: 2,
-            fadeRate: 0.995 // 色のフェード率
+            fadeRate: 0.995, // 色のフェード率
+            frontView: true // 正面表示モード
         };
 
         // プリズムのプロパティ
@@ -433,7 +434,7 @@ class PrismSimulator {
     }
 
     drawScreen() {
-        const { x, y, width, height, pixelSize, pixels } = this.screen;
+        const { x, y, width, height, pixelSize, pixels, frontView } = this.screen;
 
         // スクリーンの背景
         this.ctx.fillStyle = 'rgba(20, 20, 20, 0.8)';
@@ -444,7 +445,54 @@ class PrismSimulator {
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(x, y, width, height);
 
-        // 色のついたピクセルを描画
+        if (frontView) {
+            // 正面表示モード - スクリーンが正面を向いている表現
+            this.drawScreenFrontView(x, y, width, height, pixels, pixelSize);
+        } else {
+            // 従来のサイド表示モード
+            this.drawScreenSideView(x, y, width, height, pixels, pixelSize);
+        }
+
+        // スクリーンのラベル
+        this.ctx.save();
+        this.ctx.font = 'bold 12px Arial';
+        this.ctx.fillStyle = '#ccc';
+        this.ctx.fillText('スクリーン（正面）', x + width/2 - 35, y - 5);
+        this.ctx.restore();
+    }
+
+    drawScreenFrontView(x, y, width, height, pixels, pixelSize) {
+        // 正面から見たスクリーンの立体表現
+        const perspective = 0.7; // 遠近感の係数
+
+        // スクリーンの奥行き表現
+        const depth = 10;
+        const backX = x + depth;
+        const backY = y + depth;
+        const backWidth = width * perspective;
+        const backHeight = height * perspective;
+
+        // 側面の描画
+        this.ctx.fillStyle = 'rgba(40, 40, 40, 0.6)';
+        this.ctx.beginPath();
+        this.ctx.moveTo(x + width, y);
+        this.ctx.lineTo(backX + backWidth, backY);
+        this.ctx.lineTo(backX + backWidth, backY + backHeight);
+        this.ctx.lineTo(x + width, y + height);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        // 上面の描画
+        this.ctx.fillStyle = 'rgba(50, 50, 50, 0.4)';
+        this.ctx.beginPath();
+        this.ctx.moveTo(x, y);
+        this.ctx.lineTo(backX, backY);
+        this.ctx.lineTo(backX + backWidth, backY);
+        this.ctx.lineTo(x + width, y);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        // 色のついたピクセルを描画（正面）
         pixels.forEach((row, rowIndex) => {
             row.forEach((pixel, colIndex) => {
                 if (pixel) {
@@ -456,7 +504,40 @@ class PrismSimulator {
                     this.ctx.fillStyle = color;
                     this.ctx.fillRect(pixelX, pixelY, pixelSize, pixelSize);
 
-                    // 少し広げて輝き効果
+                    // 正面からの輝き効果（より強く）
+                    if (pixel.intensity > 0.3) {
+                        const glowSize = pixel.intensity * 4;
+                        const gradient = this.ctx.createRadialGradient(
+                            pixelX + pixelSize/2, pixelY + pixelSize/2, 0,
+                            pixelX + pixelSize/2, pixelY + pixelSize/2, glowSize
+                        );
+                        gradient.addColorStop(0, pixel.color.replace(/[0-9.]+\)$/, `${pixel.intensity * 0.8})`));
+                        gradient.addColorStop(1, pixel.color.replace(/[0-9.]+\)$/, '0)'));
+                        this.ctx.fillStyle = gradient;
+                        this.ctx.fillRect(pixelX - glowSize, pixelY - glowSize, pixelSize + glowSize * 2, pixelSize + glowSize * 2);
+                    }
+                }
+            });
+        });
+
+        // スクリーンの前面枠線（強調）
+        this.ctx.strokeStyle = 'rgba(150, 150, 150, 0.8)';
+        this.ctx.lineWidth = 3;
+        this.ctx.strokeRect(x, y, width, height);
+    }
+
+    drawScreenSideView(x, y, width, height, pixels, pixelSize) {
+        // 従来のサイド表示（互換性のため残す）
+        pixels.forEach((row, rowIndex) => {
+            row.forEach((pixel, colIndex) => {
+                if (pixel) {
+                    const pixelX = x + colIndex * pixelSize;
+                    const pixelY = y + rowIndex * pixelSize;
+
+                    const color = pixel.color.replace(/[0-9.]+\)$/, `${pixel.intensity})`);
+                    this.ctx.fillStyle = color;
+                    this.ctx.fillRect(pixelX, pixelY, pixelSize, pixelSize);
+
                     if (pixel.intensity > 0.5) {
                         const glowColor = pixel.color.replace(/[0-9.]+\)$/, `${pixel.intensity * 0.3})`);
                         this.ctx.fillStyle = glowColor;
@@ -465,13 +546,6 @@ class PrismSimulator {
                 }
             });
         });
-
-        // スクリーンのラベル
-        this.ctx.save();
-        this.ctx.font = 'bold 12px Arial';
-        this.ctx.fillStyle = '#ccc';
-        this.ctx.fillText('スクリーン', x + width/2 - 25, y - 5);
-        this.ctx.restore();
     }
 
     drawBeamMode() {
