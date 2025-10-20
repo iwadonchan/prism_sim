@@ -451,8 +451,9 @@ class PrismSimulator {
             this.drawParticles();
             this.drawScreen(); // スクリーンを描画
         } else {
-            // 従来の光線モード
+            // 光線モード
             this.drawBeamMode();
+            this.drawScreen(); // スクリーンも描画
         }
     }
 
@@ -597,6 +598,9 @@ class PrismSimulator {
         // 各色光の分散 - 7色を明確に分離
         const dispersionFactor = 0.15; // 分散の度合いを増加
 
+        // スクリーンの色をクリア（光線モード用）
+        this.clearScreenPixels();
+
         this.light.colors.forEach((colorData, index) => {
             // 屈折率の差を大きくして7色の分離を明確に
             const adjustedN = material.baseN + (colorData.n - 1.52) * dispersionFactor;
@@ -615,10 +619,26 @@ class PrismSimulator {
                     const colorOffset = (index - 3) * 0.02; // 色による角度のずれ
                     const adjustedExitAngle = exitAngle + colorOffset;
 
-                    // プリズムから出た後の光線 - より長くして分離を明確に
-                    const rayLength = 250 + index * 10; // 各色で長さを少し変える
-                    const finalEndX = internalEndX + Math.cos(adjustedExitAngle) * rayLength;
-                    const finalEndY = internalEndY + Math.sin(adjustedExitAngle) * rayLength;
+                    // スクリーンとの交点を計算
+                    const screenIntersection = this.getBeamScreenIntersection(
+                        internalEndX, internalEndY,
+                        adjustedExitAngle
+                    );
+
+                    let finalEndX, finalEndY;
+                    if (screenIntersection) {
+                        // スクリーンに当たる場合
+                        finalEndX = screenIntersection.x;
+                        finalEndY = screenIntersection.y;
+
+                        // スクリーンに色を追加
+                        this.addBeamColorToScreen(screenIntersection.x, screenIntersection.y, colorData, this.light.intensity);
+                    } else {
+                        // スクリーンに当たらない場合（延長線）
+                        const rayLength = 300 + index * 10;
+                        finalEndX = internalEndX + Math.cos(adjustedExitAngle) * rayLength;
+                        finalEndY = internalEndY + Math.sin(adjustedExitAngle) * rayLength;
+                    }
 
                     // 分散した光線を描画 - 強さを適切に反映
                     const colorIntensity = Math.max(0.2, this.light.intensity * 0.8);
@@ -652,6 +672,99 @@ class PrismSimulator {
                 }
             }
         });
+    }
+
+    clearScreenPixels() {
+        // 光線モード用にスクリーンピクセルをクリア
+        this.screen.pixels.forEach(row => {
+            row.fill(null);
+        });
+    }
+
+    getBeamScreenIntersection(startX, startY, angle) {
+        // 光線とスクリーンの交点を計算
+        const { x: screenX, y: screenY, width: screenWidth, height: screenHeight } = this.screen;
+
+        // 光線の方向ベクトル
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+
+        // スクリーンの各辺との交点を計算
+        const edges = [
+            { start: { x: screenX, y: screenY }, end: { x: screenX + screenWidth, y: screenY } }, // 上辺
+            { start: { x: screenX + screenWidth, y: screenY }, end: { x: screenX + screenWidth, y: screenY + screenHeight } }, // 右辺
+            { start: { x: screenX + screenWidth, y: screenY + screenHeight }, end: { x: screenX, y: screenY + screenHeight } }, // 下辺
+            { start: { x: screenX, y: screenY + screenHeight }, end: { x: screenX, y: screenY } } // 左辺
+        ];
+
+        let closestIntersection = null;
+        let closestDistance = Infinity;
+
+        edges.forEach(edge => {
+            const intersection = this.getLineIntersection(
+                { x: startX, y: startY },
+                { x: startX + dx * 1000, y: startY + dy * 1000 },
+                edge.start,
+                edge.end
+            );
+
+            if (intersection) {
+                const distance = Math.sqrt(
+                    Math.pow(intersection.x - startX, 2) +
+                    Math.pow(intersection.y - startY, 2)
+                );
+
+                if (distance < closestDistance && distance > 1) { // 自身との交点を避ける
+                    closestDistance = distance;
+                    closestIntersection = intersection;
+                }
+            }
+        });
+
+        return closestIntersection;
+    }
+
+    addBeamColorToScreen(x, y, colorData, intensity) {
+        // 光線モード用のスクリーン色追加
+        const { x: screenX, y: screenY, pixelSize, width, height } = this.screen;
+
+        const localX = Math.floor((x - screenX) / pixelSize);
+        const localY = Math.floor((y - screenY) / pixelSize);
+
+        const cols = Math.ceil(width / pixelSize);
+        const rows = Math.ceil(height / pixelSize);
+
+        if (localX >= 0 && localX < cols && localY >= 0 && localY < rows) {
+            const adjustedIntensity = Math.max(0.8, intensity); // 光線モードはより強く
+
+            // 中心のピクセル
+            this.screen.pixels[localY][localX] = {
+                color: colorData.color,
+                intensity: adjustedIntensity
+            };
+
+            // 周囲にも光を広げる（光線の広がり）
+            for (let dy = -2; dy <= 2; dy++) {
+                for (let dx = -2; dx <= 2; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+
+                    const nx = localX + dx;
+                    const ny = localY + dy;
+
+                    if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        const nearIntensity = adjustedIntensity * Math.max(0, 1 - distance * 0.3);
+
+                        if (nearIntensity > 0.1) {
+                            this.screen.pixels[ny][nx] = {
+                                color: colorData.color,
+                                intensity: Math.max(0.1, nearIntensity)
+                            };
+                        }
+                    }
+                }
+            }
+        }
     }
 
     adjustColorIntensity(colorString, intensity) {
